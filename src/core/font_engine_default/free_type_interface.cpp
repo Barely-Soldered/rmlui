@@ -480,34 +480,25 @@ static bool SetFontSize(FT_Face ft_face, int font_size, float& out_bitmap_scalin
 	// If setting char size fails, try to select a bitmap strike instead when available.
 	if (error != 0 && FT_HAS_FIXED_SIZES(ft_face))
 	{
-		constexpr int a_big_number = INT_MAX / 2;
-		int heuristic_min = INT_MAX;
-		int index_min = -1;
+		int index_fit = -1;
+		int index_smallest = -1;
 
-		// Select the bitmap strike with the smallest size *above* font_size, or else the largest size.
+		// Select the largest bitmap strike that fits within font_size, or else the smallest strike. The strike is never scaled.
 		for (int i = 0; i < ft_face->num_fixed_sizes; i++)
 		{
-			const int size_diff = ft_face->available_sizes[i].height - font_size;
-			const int heuristic = (size_diff < 0 ? a_big_number - size_diff : size_diff);
+			const int height = ft_face->available_sizes[i].height;
 
-			if (heuristic < heuristic_min)
-			{
-				index_min = i;
-				heuristic_min = heuristic;
-			}
+			if (height <= font_size && (index_fit < 0 || height > ft_face->available_sizes[index_fit].height))
+				index_fit = i;
+
+			if (index_smallest < 0 || height < ft_face->available_sizes[index_smallest].height)
+				index_smallest = i;
 		}
 
-		if (index_min >= 0)
-		{
-			out_bitmap_scaling_factor = float(font_size) / ft_face->available_sizes[index_min].height;
+		const int index_selected = (index_fit >= 0 ? index_fit : index_smallest);
 
-			// Add some tolerance to the scaling factor to avoid unnecessary scaling. Only allow downscaling.
-			constexpr float bitmap_scaling_factor_threshold = 0.95f;
-			if (out_bitmap_scaling_factor >= bitmap_scaling_factor_threshold)
-				out_bitmap_scaling_factor = 1.f;
-
-			error = FT_Select_Size(ft_face, index_min);
-		}
+		if (index_selected >= 0)
+			error = FT_Select_Size(ft_face, index_selected);
 	}
 
 	if (error != 0)
