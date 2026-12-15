@@ -109,7 +109,7 @@ bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 			if (!view)
 				continue;
 
-			if (view->IsValid())
+			if (view->IsValid() && view->GetElement()->GetDataModel() != nullptr)
 				result |= view->Update(model);
 		}
 
